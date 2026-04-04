@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const userInfo = document.getElementById('user-info');
     const usernameDisplay = document.getElementById('username-display');
     const logoutBtn = document.getElementById('logout-btn');
+    const hamburgerMenu = document.getElementById('hamburger-menu');
+    const navLinks = document.getElementById('nav-links');
 
     // --- Initialization ---
     initTheme();
@@ -135,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const card = document.createElement('div');
                 card.className = 'card news-card';
                 card.innerHTML = `
-                    <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy">
+                    <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" onerror="this.src='./Marvel_Logo.jpg.png'">
                     <div class="card-content">
                         <span class="card-category">Latest News</span>
                         <h3 class="card-title">${item.title}</h3>
@@ -172,22 +174,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const matches = allItems.filter(item => 
                 item.name.toLowerCase().includes(q) || 
-                item.description.toLowerCase().includes(q)
-            ).slice(0, 5); 
+                item.category.toLowerCase().includes(q)
+            ).slice(0, 8); 
 
             if (matches.length > 0) {
                 searchSuggestions.innerHTML = '';
                 matches.forEach(match => {
                     const div = document.createElement('div');
                     div.className = 'suggestion-item';
-                    div.style.padding = '10px 15px';
+                    div.style.padding = '12px 15px';
                     div.style.cursor = 'pointer';
                     div.style.borderBottom = '1px solid rgba(226, 54, 54, 0.2)';
-                    div.innerHTML = `<span style="color: var(--primary-red); font-weight: 700;">${match.category}:</span> ${match.name}`;
+                    div.style.display = 'flex';
+                    div.style.alignItems = 'center';
+                    div.style.gap = '10px';
+                    
+                    const highlightedName = match.name.replace(new RegExp(`(${q})`, 'gi'), '<span style="background: rgba(226, 54, 54, 0.3); color: white;">$1</span>');
+                    
+                    div.innerHTML = `
+                        <img src="${match.image}" style="width: 30px; height: 30px; object-fit: cover; border-radius: 4px;" onerror="this.src='./Marvel_Logo.jpg.png'">
+                        <div>
+                            <div style="font-size: 0.85rem; font-weight: 700;">${highlightedName}</div>
+                            <div style="font-size: 0.7rem; color: var(--primary-red); text-transform: uppercase;">${match.category}</div>
+                        </div>
+                    `;
                     div.addEventListener('click', () => {
                         searchInput.value = match.name;
                         searchSuggestions.style.display = 'none';
-                        filterSections(match.name);
+                        openModal(match);
                     });
                     searchSuggestions.appendChild(div);
                 });
@@ -227,6 +241,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function toggleSectionVisibility(container, count) {
         const section = container.closest('section');
         section.style.display = count > 0 ? 'block' : 'none';
+        
+        // Hide Load More during search
+        if (container === charactersContainer) {
+            const isSearching = searchInput.value.length > 0;
+            loadMoreBtn.style.display = (isSearching || (characterPage * itemsPerPage >= marvelData.characters.length)) ? 'none' : 'block';
+        }
     }
 
     // --- Authentication Logic ---
@@ -288,26 +308,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Modal Logic ---
     function openModal(item) {
-        document.getElementById('modal-image').src = item.image;
+        const modalImg = document.getElementById('modal-image');
+        modalImg.src = item.image;
+        modalImg.onerror = () => { modalImg.src = './Marvel_Logo.jpg.png'; };
+        
         document.getElementById('modal-title').innerText = item.name;
         document.getElementById('modal-category').innerText = item.category;
         document.getElementById('modal-details').innerText = item.details || item.description;
-        document.getElementById('modal-link').href = item.link;
-        document.getElementById('modal-link').setAttribute('rel', 'noopener noreferrer');
+        
+        const modalLink = document.getElementById('modal-link');
+        modalLink.href = item.link;
+        modalLink.innerText = item.category === 'Characters' ? 'View on Wikipedia' : 'Learn More';
         
         const platformsDiv = document.getElementById('modal-platforms');
         platformsDiv.innerHTML = '';
-        if (item.platforms) {
-            item.platforms.forEach(p => {
-                const badge = document.createElement('span');
-                badge.style.padding = '4px 8px';
-                badge.style.background = 'var(--primary-red)';
-                badge.style.borderRadius = '4px';
-                badge.style.fontSize = '0.7rem';
-                badge.style.fontWeight = '700';
-                badge.innerText = p;
-                platformsDiv.appendChild(badge);
+        
+        // Category specific logic
+        if (item.category === 'Movies' && item.ott_links) {
+            item.ott_links.forEach(ott => {
+                const ottBtn = document.createElement('a');
+                ottBtn.href = ott.url;
+                ottBtn.target = '_blank';
+                ottBtn.className = 'btn';
+                ottBtn.style.padding = '5px 12px';
+                ottBtn.style.fontSize = '0.75rem';
+                ottBtn.style.background = '#1a1a1a';
+                ottBtn.style.border = '1px solid var(--primary-red)';
+                ottBtn.innerHTML = `<i class="fas fa-play" style="margin-right: 5px;"></i> ${ott.platform}`;
+                platformsDiv.appendChild(ottBtn);
             });
+        } else if (item.category === 'Games' && item.steam_url) {
+            const steamBtn = document.createElement('a');
+            steamBtn.href = item.steam_url;
+            steamBtn.target = '_blank';
+            steamBtn.className = 'btn';
+            steamBtn.style.background = '#000';
+            steamBtn.innerHTML = `<i class="fab fa-steam" style="margin-right: 8px;"></i> View on Steam`;
+            platformsDiv.appendChild(steamBtn);
+        } else if (item.category === 'Comics' && item.reading_url) {
+            const readBtn = document.createElement('a');
+            readBtn.href = item.reading_url;
+            readBtn.target = '_blank';
+            readBtn.className = 'btn';
+            readBtn.innerHTML = `<i class="fas fa-book-open" style="margin-right: 8px;"></i> Read Online`;
+            platformsDiv.appendChild(readBtn);
         }
 
         modalOverlay.style.display = 'flex';
@@ -341,6 +385,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Event Listeners ---
     themeToggle.addEventListener('click', toggleTheme);
 
+    hamburgerMenu.addEventListener('click', () => {
+        navLinks.classList.toggle('active');
+        const icon = hamburgerMenu.querySelector('i');
+        icon.className = navLinks.classList.contains('active') ? 'fas fa-times' : 'fas fa-bars';
+    });
+
+    // Close menu when clicking a link
+    navLinks.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => {
+            navLinks.classList.remove('active');
+            hamburgerMenu.querySelector('i').className = 'fas fa-bars';
+        });
+    });
+
     navbarFavorites.addEventListener('click', () => {
         favoritesSection.scrollIntoView({ behavior: 'smooth' });
         if (!currentUser) {
@@ -351,9 +409,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     
+    searchInput.addEventListener('input', (e) => handleSearchInput(e.target.value));
+
     document.addEventListener('click', (e) => {
         if (!e.target.closest('.search-container')) {
             searchSuggestions.style.display = 'none';
+        }
+        if (!e.target.closest('.nav-links') && !e.target.closest('.hamburger')) {
+            navLinks.classList.remove('active');
+            hamburgerMenu.querySelector('i').className = 'fas fa-bars';
         }
     });
 
