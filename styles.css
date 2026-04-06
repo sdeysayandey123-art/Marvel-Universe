@@ -413,6 +413,13 @@ section {
     object-fit: cover;
     transition: transform 0.3s;
     display: block;
+    background: #1a1a1a;
+}
+
+.card-img.img-error {
+    object-fit: contain;
+    padding: 30px;
+    background: #000;
 }
 
 .card-content {
@@ -529,6 +536,13 @@ section {
     max-width: 400px;
     border-radius: 12px;
     object-fit: cover;
+    background: #1a1a1a;
+}
+
+.modal-img.img-error {
+    object-fit: contain;
+    padding: 20px;
+    background: #000;
 }
 
 .modal-info {

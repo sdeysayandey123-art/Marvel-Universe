@@ -2,8 +2,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- State Management ---
     let currentUser = JSON.parse(localStorage.getItem('marvel_current_user')) || null;
     let favorites = currentUser ? JSON.parse(localStorage.getItem(`marvel_favorites_${currentUser.username}`)) || [] : [];
-    let characterPage = 1;
-    const itemsPerPage = 4;
+    const pagination = {
+        characters: 1,
+        movies: 1,
+        comics: 1,
+        games: 1
+    };
+    const itemsPerPage = 6; // Increased from 4 for better desktop experience
 
     // --- DOM Elements ---
     const newsContainer = document.getElementById('news-container');
@@ -20,7 +25,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('search-input');
     const searchSuggestions = document.getElementById('search-suggestions');
     const modalOverlay = document.getElementById('modal-overlay');
-    const loadMoreBtn = document.getElementById('load-more-characters');
+    
+    // Load More Buttons
+    const loadMoreBtns = {
+        characters: document.getElementById('load-more-characters'),
+        movies: document.getElementById('load-more-movies'),
+        comics: document.getElementById('load-more-comics'),
+        games: document.getElementById('load-more-games')
+    };
 
     // Auth Elements
     const loginTrigger = document.getElementById('login-trigger');
@@ -72,11 +84,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const isFav = favorites.includes(item.id);
             const card = document.createElement('div');
             card.className = 'card';
+            const proxiedImage = item.image.startsWith('http') ? `https://images.weserv.nl/?url=${encodeURIComponent(item.image)}&w=400&fit=cover` : item.image;
             card.innerHTML = `
                 <div class="fav-btn ${isFav ? 'active' : ''}" data-id="${item.id}">
                     <i class="fas fa-heart"></i>
                 </div>
-                <img src="${item.image}" alt="${item.name}" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/b/b9/Marvel_Logo.svg';">
+                <img src="${proxiedImage}" alt="${item.name}" class="card-img" loading="lazy" 
+                    onerror="this.onerror=null; this.classList.add('img-error'); this.src='https://upload.wikimedia.org/wikipedia/commons/b/b9/Marvel_Logo.svg';">
                 <div class="card-content">
                     <span class="card-category">${item.category}</span>
                     <h3 class="card-title">${item.name}</h3>
@@ -99,10 +113,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderAllSections() {
-        renderCards(charactersContainer, marvelData.characters, characterPage * itemsPerPage);
-        renderCards(moviesContainer, marvelData.movies);
-        renderCards(comicsContainer, marvelData.comics);
-        renderCards(gamesContainer, marvelData.games);
+        renderCards(charactersContainer, marvelData.characters, pagination.characters * itemsPerPage);
+        renderCards(moviesContainer, marvelData.movies, pagination.movies * itemsPerPage);
+        renderCards(comicsContainer, marvelData.comics, pagination.comics * itemsPerPage);
+        renderCards(gamesContainer, marvelData.games, pagination.games * itemsPerPage);
+        
+        // Update Load More visibility
+        Object.keys(loadMoreBtns).forEach(category => {
+            const containerMap = {
+                characters: charactersContainer,
+                movies: moviesContainer,
+                comics: comicsContainer,
+                games: gamesContainer
+            };
+            toggleSectionVisibility(containerMap[category], marvelData[category].length, category);
+        });
+
         renderFavorites();
     }
 
@@ -136,11 +162,13 @@ document.addEventListener('DOMContentLoaded', () => {
             news.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'card news-card';
+                const proxiedImage = item.image.startsWith('http') ? `https://images.weserv.nl/?url=${encodeURIComponent(item.image)}&w=600&fit=cover` : item.image;
                 card.innerHTML = `
-                    <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" onerror="this.src='./Marvel_Logo.jpg.png'">
+                    <img src="${proxiedImage}" alt="${item.title || item.name}" class="card-img" loading="lazy"
+                        onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/b/b9/Marvel_Logo.svg'">
                     <div class="card-content">
                         <span class="card-category">Latest News</span>
-                        <h3 class="card-title">${item.title}</h3>
+                        <h3 class="card-title">${item.title || item.name}</h3>
                         <p class="card-desc">${item.description}</p>
                         <a href="${item.link}" target="_blank" rel="noopener noreferrer" class="btn" style="margin-top:15px; width: 100%; text-align: center;">Read More</a>
                     </div>
@@ -238,14 +266,15 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleSectionVisibility(gamesContainer, gameMatches.length);
     }
 
-    function toggleSectionVisibility(container, count) {
+    function toggleSectionVisibility(container, count, category = null) {
         const section = container.closest('section');
         section.style.display = count > 0 ? 'block' : 'none';
         
-        // Hide Load More during search
-        if (container === charactersContainer) {
+        // Handle Load More visibility
+        if (category && loadMoreBtns[category]) {
             const isSearching = searchInput.value.length > 0;
-            loadMoreBtn.style.display = (isSearching || (characterPage * itemsPerPage >= marvelData.characters.length)) ? 'none' : 'block';
+            const hasMore = (pagination[category] * itemsPerPage < count);
+            loadMoreBtns[category].style.display = (isSearching || !hasMore) ? 'none' : 'block';
         }
     }
 
@@ -309,8 +338,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Modal Logic ---
     function openModal(item) {
         const modalImg = document.getElementById('modal-image');
-        modalImg.src = item.image;
-        modalImg.onerror = () => { modalImg.src = './Marvel_Logo.jpg.png'; };
+        modalImg.classList.remove('img-error');
+        const proxiedImage = item.image.startsWith('http') ? `https://images.weserv.nl/?url=${encodeURIComponent(item.image)}&w=800` : item.image;
+        modalImg.src = proxiedImage;
+        modalImg.onerror = () => { 
+            modalImg.onerror = null; 
+            modalImg.classList.add('img-error'); 
+            modalImg.src = 'https://upload.wikimedia.org/wikipedia/commons/b/b9/Marvel_Logo.svg'; 
+        };
         
         document.getElementById('modal-title').innerText = item.name;
         document.getElementById('modal-category').innerText = item.category;
@@ -455,12 +490,13 @@ document.addEventListener('DOMContentLoaded', () => {
         updateAuthUI();
     });
 
-    loadMoreBtn.addEventListener('click', () => {
-        characterPage++;
-        const total = marvelData.characters.length;
-        renderCards(charactersContainer, marvelData.characters, characterPage * itemsPerPage);
-        if (characterPage * itemsPerPage >= total) {
-            loadMoreBtn.style.display = 'none';
+    // Load More Event Listeners
+    Object.keys(loadMoreBtns).forEach(category => {
+        if (loadMoreBtns[category]) {
+            loadMoreBtns[category].addEventListener('click', () => {
+                pagination[category]++;
+                renderAllSections();
+            });
         }
     });
 
